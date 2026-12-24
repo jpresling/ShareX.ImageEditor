@@ -26,6 +26,7 @@
 using Avalonia;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
+using ShareX.ImageEditor.Core.Documents;
 using SkiaSharp;
 
 namespace ShareX.ImageEditor.Presentation.Rendering;
@@ -36,11 +37,13 @@ public static class BitmapConversionHelpers
     public static SKBitmap ToSKBitmap(Bitmap avaloniaBitmap)
     {
         ArgumentNullException.ThrowIfNull(avaloniaBitmap);
+        using var srgb = SKColorSpace.CreateSrgb();
         if (avaloniaBitmap is WriteableBitmap writable)
         {
             using var locked = writable.Lock();
             if (TryGetInfo(locked.Size, locked.Format, locked.AlphaFormat, out var info))
             {
+                info = info.WithColorSpace(srgb);
                 var result = new SKBitmap(info);
                 try
                 {
@@ -53,6 +56,7 @@ public static class BitmapConversionHelpers
         else if (avaloniaBitmap.Format is { } format && avaloniaBitmap.AlphaFormat is { } alpha &&
                  TryGetInfo(avaloniaBitmap.PixelSize, format, alpha, out var info))
         {
+            info = info.WithColorSpace(srgb);
             var result = new SKBitmap(info);
             try
             {
@@ -68,7 +72,8 @@ public static class BitmapConversionHelpers
         using var encoded = new System.IO.MemoryStream();
         avaloniaBitmap.Save(encoded, PngBitmapEncoderOptions.Default);
         encoded.Position = 0;
-        return SKBitmap.Decode(encoded) ?? throw new InvalidOperationException("Could not decode bitmap pixels.");
+        using var decoded = SKBitmap.Decode(encoded) ?? throw new InvalidOperationException("Could not decode bitmap pixels.");
+        return DocumentColorManagement.ToSrgb(decoded);
     }
 
     public static Bitmap ToAvaloniBitmap(SKBitmap skBitmap)
@@ -81,6 +86,11 @@ public static class BitmapConversionHelpers
             using var locked = result.Lock();
             if (!TryGetInfo(locked.Size, locked.Format, locked.AlphaFormat, out var destination))
                 throw new NotSupportedException($"Unsupported destination pixel format: {locked.Format}");
+            // Avalonia's WriteableBitmap is an sRGB display surface. An untagged
+            // ReadPixels destination skips colour conversion for profiled images.
+            using var srgb = SKColorSpace.CreateSrgb();
+            if (skBitmap.ColorSpace is { } sourceSpace) DocumentColorManagement.ValidatePhotographicSpace(sourceSpace);
+            destination = destination.WithColorSpace(srgb);
             using var pixels = skBitmap.PeekPixels();
             if (pixels == null || !pixels.ReadPixels(destination, locked.Address, locked.RowBytes, 0, 0))
                 throw new InvalidOperationException("Could not convert bitmap pixels.");

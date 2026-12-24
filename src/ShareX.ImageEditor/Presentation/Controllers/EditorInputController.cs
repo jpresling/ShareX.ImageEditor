@@ -106,6 +106,18 @@ public class EditorInputController
         _zoomController = zoomController;
     }
 
+    internal void ResetDocumentInteraction()
+    {
+        CancelCrop(); ResetCropDragState();
+        (_currentShape?.Tag as IDisposable)?.Dispose();
+        _currentShape = null; _cutOutDirection = null;
+        _isDrawing = false; _isCreatingEffect = false; _isMovingShapeDuringCreation = false; _wasCtrlHeldDuringDraw = false;
+        _cachedSkBitmap?.Dispose(); _cachedSkBitmap = null;
+        _view.ClearInteractiveEffectPreviewCache();
+    }
+
+    internal bool HasPendingDocumentCrop => _cropActive;
+
     public bool IsDrawingActive => _isDrawing;
     public bool IsCropInteractionActive => _isDraggingCropHandle;
 
@@ -1516,6 +1528,7 @@ public class EditorInputController
 
     private async Task HandleImageTool(Canvas canvas, Point point)
     {
+        int generation = _view.DocumentGeneration;
         var topLevel = TopLevel.GetTopLevel(_view);
         if (topLevel?.StorageProvider != null)
         {
@@ -1526,9 +1539,10 @@ public class EditorInputController
                 FileTypeFilter = new[] { FilePickerFileTypes.ImageAll }
             });
 
-            if (files.Count > 0)
+            if (files.Count > 0 && _view.IsCurrentDocument(generation))
             {
                 using var stream = await files[0].OpenReadAsync();
+                if (!_view.IsCurrentDocument(generation)) return;
                 var bitmap = new global::Avalonia.Media.Imaging.Bitmap(stream);
                 var imageControl = new Image { Source = bitmap, Width = bitmap.Size.Width, Height = bitmap.Size.Height };
                 var annotation = new ImageAnnotation();
@@ -1588,6 +1602,7 @@ public class EditorInputController
         };
         ApplyShadowOptions(textAnnotation, vm);
 
+        int generation = _view.DocumentGeneration;
         var textBox = textAnnotation.CreateCreationTextEditor(brush);
 
         Canvas.SetLeft(textBox, _startPoint.X);
@@ -1598,6 +1613,7 @@ public class EditorInputController
             if (s is TextBox tb && tb.Tag is TextAnnotation annotation)
             {
                 tb.LostFocus -= OnCreationLostFocus;
+                if (!_view.IsCurrentDocument(generation)) return;
 
                 tb.BorderThickness = new Thickness(0);
                 if (string.IsNullOrWhiteSpace(tb.Text))
@@ -1694,6 +1710,7 @@ public class EditorInputController
 
         Dispatcher.UIThread.Post(() =>
         {
+            if (!_view.IsCurrentDocument(generation)) return;
             textBox.Focus();
             textBox.CaretIndex = 0;
 

@@ -40,12 +40,13 @@ namespace ShareX.ImageEditor.Presentation.ViewModels
             IsModalOpen = false;
             var resources = new HashSet<IDisposable>(ReferenceEqualityComparer.Instance);
             foreach (var resource in new IDisposable?[] { _previewImage, _backgroundBitmap, _currentSourceImage,
-                _originalSourceImage, _preEffectImage, _latestEffectPreviewImage, _rotateCustomAngleOriginalBitmap })
+                _originalSourceImage, _documentBackgroundRaster, _preEffectImage, _latestEffectPreviewImage, _rotateCustomAngleOriginalBitmap })
             {
                 if (resource != null) resources.Add(resource);
             }
             _previewImage = null;
             _backgroundBitmap = null;
+            _documentBackgroundRaster = null;
             _currentSourceImage = null;
             _originalSourceImage = null;
             _preEffectImage = null;

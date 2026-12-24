@@ -7,6 +7,10 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ShareX.ImageEditor", "src\S
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ShareX.ImageEditor.App", "src\ShareX.ImageEditor.App\ShareX.ImageEditor.App.csproj", "{CB1EB506-3B23-42C7-9851-6E298D2DC7E8}"
 EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{0AB3BF05-4346-4AA6-1389-037BE0695223}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ShareX.ImageEditor.Tests", "tests\ShareX.ImageEditor.Tests\ShareX.ImageEditor.Tests.csproj", "{8669F060-A898-45C9-8E33-85D5B88C2E5E}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|ARM64 = Debug|ARM64
@@ -31,9 +35,20 @@ Global
 		{CB1EB506-3B23-42C7-9851-6E298D2DC7E8}.Release|ARM64.Build.0 = Release|ARM64
 		{CB1EB506-3B23-42C7-9851-6E298D2DC7E8}.Release|x64.ActiveCfg = Release|x64
 		{CB1EB506-3B23-42C7-9851-6E298D2DC7E8}.Release|x64.Build.0 = Release|x64
+		{8669F060-A898-45C9-8E33-85D5B88C2E5E}.Debug|ARM64.ActiveCfg = Debug|ARM64
+		{8669F060-A898-45C9-8E33-85D5B88C2E5E}.Debug|ARM64.Build.0 = Debug|ARM64
+		{8669F060-A898-45C9-8E33-85D5B88C2E5E}.Debug|x64.ActiveCfg = Debug|x64
+		{8669F060-A898-45C9-8E33-85D5B88C2E5E}.Debug|x64.Build.0 = Debug|x64
+		{8669F060-A898-45C9-8E33-85D5B88C2E5E}.Release|ARM64.ActiveCfg = Release|ARM64
+		{8669F060-A898-45C9-8E33-85D5B88C2E5E}.Release|ARM64.Build.0 = Release|ARM64
+		{8669F060-A898-45C9-8E33-85D5B88C2E5E}.Release|x64.ActiveCfg = Release|x64
+		{8669F060-A898-45C9-8E33-85D5B88C2E5E}.Release|x64.Build.0 = Release|x64
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{8669F060-A898-45C9-8E33-85D5B88C2E5E} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {4A3F6C36-7B8E-4560-9F5C-123456789ABC}

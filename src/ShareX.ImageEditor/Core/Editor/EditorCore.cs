@@ -55,7 +55,7 @@ namespace ShareX.ImageEditor.Core.Editor;
 /// Example: <c>Dispatcher.UIThread.Post(() => { /* UI update */ });</c>
 /// </para>
 /// </summary>
-public class EditorCore : IDisposable
+public partial class EditorCore : IDisposable
 {
     #region Events
 
@@ -170,7 +170,7 @@ public class EditorCore : IDisposable
     /// </summary>
     public void LoadImage(SKBitmap bitmap)
     {
-        SourceImage?.Dispose();
+        ReleaseDocumentResources();
         SourceImage = bitmap;
         CanvasSize = new SKSize(bitmap.Width, bitmap.Height);
         ClearAll();
@@ -1614,8 +1614,9 @@ public class EditorCore : IDisposable
     /// </summary>
     public void Dispose()
     {
-        _history?.Dispose();
-        SourceImage?.Dispose();
+        if (documentDisposed) return;
+        documentDisposed = true;
+        ReleaseDocumentResources();
     }
 
     #endregion

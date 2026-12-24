@@ -193,6 +193,12 @@ internal class EditorHistory : IDisposable
         ClearStack(_redoMementoStack);
     }
 
+    // Used only when replacing/disposing an entire owned document, not when a
+    // memento transfers its annotations to the live editor during undo/redo.
+    internal IEnumerable<IDisposable> GetOwnedAnnotationResources() =>
+        _undoMementoStack.Concat(_redoMementoStack)
+            .SelectMany(memento => memento.Annotations).OfType<IDisposable>();
+
     private static void ClearStack(Stack<EditorMemento> stack)
     {
         while (stack.TryPop(out EditorMemento? memento))

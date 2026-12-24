@@ -1,129 +1,82 @@
-# ShareX.ImageEditor
+# ShareX Editable Editor — Public Preview 1
 
-ShareX.ImageEditor is the image editor library used by ShareX and XerahS. It combines a UI-agnostic editing core with an Avalonia-based presentation layer and a small host-facing integration surface for embedding the editor into desktop applications.
+Unofficial standalone editor for Windows x64. This preview annotates existing
+images. It does not install ShareX, capture screenshots or upload your work.
 
-The solution contains two main projects:
-- `src/ShareX.ImageEditor`: the reusable editor library
-- `src/ShareX.ImageEditor.Loader`: a standalone development host for running and testing the editor locally
+Open a screenshot, draw an arrow and press **Ctrl+S**. The editor saves
+an editable `.sxedit` project and a flattened PNG beside the original.
+Reopen the project to move that arrow or correct text, even if the source
+image has moved.
 
-## What This Project Provides
+**Keep `.sxedit` projects private.** They may contain the unredacted original,
+including metadata, content under blur or outside a crop, and local paths to
+inserted images. Open only trusted projects and keep backups. Blur and
+pixelation do not guarantee secure redaction. Inspect the flattened PNG
+before sharing it.
 
-ShareX.ImageEditor is not just a single Avalonia window. It is split into distinct layers so host applications can reuse the editor without taking a dependency on the full UI internals:
+## Start on Windows
 
-- `Hosting` exposes the public integration surface, editor options, diagnostics hooks, clipboard/save/upload callbacks, and wallpaper services.
-- `Core` contains the editor engine, annotation model, history stack, and image effect implementations.
-- `Presentation` contains the Avalonia UI, controls, rendering helpers, dialogs, themes, and view models.
+1. [Download the pre-release](https://github.com/jpresling/ShareX.ImageEditor/releases/tag/editable-preview-1). Choose
+   `ShareX-Editable-Editor-0.2.0-win-x64.zip` and the matching `.sha256` file.
+2. [Check the checksum and extract the entire folder](docs/PORTABLE_WINDOWS.md).
+   Run `ShareX.ImageEditor.App.exe`. The application is unsigned and includes
+   .NET 10. Windows may warn about the publisher. Keep Windows protections enabled.
+3. Press **Ctrl+O** to open an image. Add annotations and finish any active
+   text, crop or effect. **Ctrl+S** creates a pair such as
+   `photo.annotated.sxedit` and `photo.annotated.png`. Existing names are
+   skipped. A later save updates the same pair.
+4. Reopen the `.sxedit` file to continue editing. **Ctrl+Shift+S** saves a new
+   pair with an unused name. The PNG alone cannot restore editable objects.
 
-For a detailed folder-by-folder map, see [STRUCTURE.md](STRUCTURE.md).
+The project is authoritative. A failed PNG export can leave it newer than
+the PNG. Read the error, keep the project and retry after fixing the cause.
+See [Open and Save](docs/STANDALONE_WORKFLOW.md) for conflicts and retries.
 
-## Feature Highlights
+## Preview limits
 
-The editor currently includes:
+Only live annotations remain individually editable. Destructive changes and
+flattened objects stay in the image. Undo history starts fresh on reopen.
+Ordinary image imports are limited to 64 MiB, 16,384 pixels per side and
+16,777,216 pixels total. The V1 project also has a 128 MiB aggregate limit.
+Editing uses 8-bit sRGB. Wide-gamut colours may clip and text placement can
+vary with fonts and display scaling.
 
-- A reusable host API for opening the editor from a file path or stream.
-- Dialog-based and immediate-action image effects, exposed through an effect browser with favorites support.
-- A non-UI core that keeps editor state, image effects, and history separate from Avalonia views.
-- Rich annotation tooling for screenshots, tutorials, bug reports, and quick image markups.
-- Host callbacks for copy, save, save as, upload, and pin-to-screen flows.
-- Task-mode support for capture workflows where the editor returns either the edited image or the original source image.
-- Avalonia + SkiaSharp rendering with a standalone loader project for local development.
+Windows desktop startup, native pickers, locks, DPI and font rendering need
+separate testing from the automated suite. See [portable instructions](docs/PORTABLE_WINDOWS.md)
+for optional background-removal prerequisites. No installer or file
+associations are provided.
 
-## Verbose Feature List
+## Feedback
 
-### Annotation and Editing Tools
+**Maintenance only.** This unofficial preview is available for use and feedback. I may address reproducible data loss, project corruption, serious privacy or security issues, launch failures and regressions in saving or reopening. There is no planned feature schedule or guaranteed response time. For ordinary bugs, include the version, Windows build, display scaling and reproduction steps using a synthetic example. Keep private screenshots, editable projects and sensitive security details out of public issues.
 
-The editor supports a broad set of markup and region tools designed for screenshot workflows:
+[Report an ordinary bug in this fork](https://github.com/jpresling/ShareX.ImageEditor/issues).
+Please direct preview reports here, away from the upstream ShareX tracker.
 
-- Selection and manipulation of existing annotations.
-- Rectangle, ellipse, line, and arrow drawing tools.
-- Freehand pen drawing.
-- Text annotations with configurable styling.
-- Speech balloon annotations.
-- Numbered step markers for tutorials and documentation.
-- Smart eraser support.
-- Region-based blur, pixelate, magnify, highlight, and spotlight annotations.
-- Crop and cut-out style editing operations.
-- Image/sticker insertion as annotations.
+## Source and library
 
-### Image Effects
+Based on [ShareX.ImageEditor](https://github.com/ShareX/ShareX.ImageEditor/tree/f34dd43bf8b54f36e6c1f08bcb9badc1b5b5ce14),
+copyright © 2007–2026 ShareX Team and contributors. Modified by jpresling
+on 24 December 2026 for editable documents, paired saves, colour handling,
+the standalone workflow, tests and portable packaging. This unofficial
+preview is independent of the ShareX team.
 
-The effect system is organized around four user-facing categories in the effect browser:
+[Matching source](https://github.com/jpresling/ShareX.ImageEditor/tree/editable-preview-1) · [Build and test](docs/PORTABLE_WINDOWS.md#build-from-source)
+· [GNU GPL v3](LICENSE) · [Third-party notices](THIRD-PARTY-NOTICES.txt)
 
-- `Manipulations`: crop, auto-crop, flip, rotate, resize image, resize canvas, rounded corners, perspective warp, skew, twirl, displacement map, pinch/bulge, and 3D transforms.
-- `Adjustments`: alpha, auto contrast, brightness, contrast, hue, saturation, gamma, levels, color matrix, colorize, selective color, replace color, grayscale, sepia, solarize, threshold, vibrance, temperature/tint, shadows/highlights, duotone gradient map, exposure, film emulation, plus immediate actions like invert, black and white, and polaroid.
-- `Filters`: blur, sharpen, pixelate, noise, bloom, glow, halation, gaussian blur, lens blur, motion blur, spin blur, zoom blur, median filter, surface blur, unsharp mask, CRT, dithering, color depth, convolution matrix, edge-detection-style effects, and a long list of stylized looks such as ASCII art, anime speed lines, blueprint drawing, cartoon sticker cutout, claymation texture, hologram scan, holographic foil shimmer, matrix digital rain, neon edge glow, old camera flash burn, rainy window, stained glass, watercolor / Kuwahara, thermal vision, vintage print damage, and more.
-- `Drawings`: background fill, background image, checkerboard, border, image overlay, particles, styled text, text watermark, and wooden frame effects.
+With the .NET 10 SDK, NuGet access and a graphical desktop, run the standalone
+host from the repository root.
 
-At the code level the repository currently contains more than 100 image effects across the core effect categories, with both registry-backed dialogs and direct actions for common one-click operations.
-
-### Workflow and Host Integration Features
-
-The library is built to plug into a host application rather than only run as a standalone editor:
-
-- Open the editor from a file path or any image stream.
-- Supply `ImageEditorOptions` to control defaults such as colors, thickness, text styling, background presets, effect strengths, and favorite effects.
-- Wire `EditorEvents` callbacks for copy, save, save as, pin, upload, and diagnostics reporting.
-- Use task mode when the host wants the editor to participate in a larger capture pipeline.
-- Return encoded image bytes from the editor window for host-side interoperability.
-- Use the built-in Windows desktop wallpaper service or provide a custom implementation through the hosting layer.
-
-### UI and Architecture Features
-
-- Avalonia-based desktop UI with theming and custom controls.
-- SkiaSharp-backed rendering and export pipeline.
-- View-model-driven editor state with explicit partial classes for canvas state, image state, effect preview, tool options, and background state.
-- Registry-driven dialog dispatch for most effect dialogs.
-- A separate standalone loader project for local UI development and smoke testing.
-
-## Key Entry Points
-
-If you are new to the codebase, these are the fastest files to start from:
-
-- `src/ShareX.ImageEditor/Hosting/AvaloniaIntegration.cs`
-  Main entry point for embedding and showing the editor.
-- `src/ShareX.ImageEditor/Hosting/ImageEditorOptions.cs`
-  Host-configurable editor defaults.
-- `src/ShareX.ImageEditor/Presentation/Controls/EffectBrowserPanel.axaml.cs`
-  Current effect-browser inventory and user-facing effect organization.
-- `src/ShareX.ImageEditor/Presentation/Views/Dialogs/EffectDialogRegistry.cs`
-  Registry-backed dialog factory map.
-- `src/ShareX.ImageEditor/Core/Annotations/Base/Annotation.cs`
-  Authoritative annotation type inventory.
-- `src/ShareX.ImageEditor/Presentation/Views/EditorView.EffectsHost.cs`
-  Where dialog dispatch and direct effect actions are wired into the editor view.
-
-## Running Locally
-
-Build the solution:
-
-```powershell
-dotnet build .\ShareX.ImageEditor.sln
+```sh
+dotnet run --project src/ShareX.ImageEditor.App -c Release -p:Platform=x64
 ```
 
-Run the standalone loader:
+The reusable library lives in `src/ShareX.ImageEditor`. Start with
+`Hosting/AvaloniaIntegration.cs` for `ShowEditor` and `ShowEditorDialog`.
+Hosts can supply `ImageEditorOptions` and `EditorEvents` callbacks for tasks
+such as copy, save, upload and pin. The standalone app controls its own
+file handling and hides unsupported host actions. The editing engine lives
+in `Core`, with Avalonia views and tools in `Presentation`.
 
-```powershell
-dotnet run --project .\src\ShareX.ImageEditor.Loader\ShareX.ImageEditor.Loader.csproj
-```
-
-## Embedding the Editor
-
-Hosts typically go through `AvaloniaIntegration`. Common options include:
-
-- `ShowEditor(string filePath)` to open from disk.
-- `ShowEditor(Stream imageStream)` to open from an in-memory image.
-- `ShowEditorDialog(Stream imageStream, ImageEditorOptions options, EditorEvents? events = null, bool taskMode = false, string? imageFilePath = null)` for host-controlled workflows.
-
-Typical host responsibilities:
-
-- Provide the source image or file path.
-- Decide how save/copy/upload/pin actions should be handled.
-- Optionally customize defaults through `ImageEditorOptions`.
-- Optionally consume diagnostics through `EditorEvents.DiagnosticReported`.
-
-## Repository Navigation
-
-- Start in `Hosting` when you need the public API or host integration surface.
-- Start in `Core` when you need editor behavior, history, annotation types, or image effects.
-- Start in `Presentation` when you need Avalonia UI, dialogs, rendering, input handling, or theming.
-- Start in `src/ShareX.ImageEditor.Loader` when you want to run the editor as a standalone desktop app during development.
+See the [source map](STRUCTURE.md), [host APIs](docs/EDITOR_DOCUMENT_API.md),
+[V1 format](docs/PROJECT_FORMAT.md) and [image fidelity notes](docs/IMAGE_FIDELITY.md).

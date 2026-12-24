@@ -36,8 +36,8 @@
                     BorderBrush="{DynamicResource ShareX.Brush.Border}" BorderThickness="0,1,0,0"
                     Padding="10">
                 <StackPanel Orientation="Horizontal" Spacing="5" HorizontalAlignment="Right">
-                    <Button x:Name="YesButton" Padding="20,0" Content="{x:Static res:Strings.ConfirmationDialogView_Yes}" Command="{Binding YesCommand}" HorizontalContentAlignment="Center"/>
-                    <Button Padding="20,0" Content="{x:Static res:Strings.ConfirmationDialogView_No}" Command="{Binding NoCommand}" HorizontalContentAlignment="Center"/>
+                    <Button x:Name="YesButton" Padding="20,0" Content="{Binding YesLabel}" Command="{Binding YesCommand}" HorizontalContentAlignment="Center"/>
+                    <Button Padding="20,0" Content="{Binding NoLabel}" Command="{Binding NoCommand}" HorizontalContentAlignment="Center"/>
                     <Button Padding="20,0" Content="{x:Static res:Strings.ConfirmationDialogView_Cancel}" Command="{Binding CancelCommand}" HorizontalContentAlignment="Center"/>
                 </StackPanel>
             </Border>

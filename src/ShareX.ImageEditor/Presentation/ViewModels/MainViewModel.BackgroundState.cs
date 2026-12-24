@@ -112,6 +112,7 @@ namespace ShareX.ImageEditor.Presentation.ViewModels
 
         partial void OnSelectedBackgroundModeOptionChanged(BackgroundModeOption? value)
         {
+            if (!_applyingDocument) _restoredComposition = null;
             if (_isInitializingBackgroundSettings)
             {
                 return;
@@ -126,6 +127,7 @@ namespace ShareX.ImageEditor.Presentation.ViewModels
 
         partial void OnBackgroundColorHexChanged(string value)
         {
+            if (!_applyingDocument) _restoredComposition = null;
             if (_isInitializingBackgroundSettings)
             {
                 return;
@@ -143,6 +145,7 @@ namespace ShareX.ImageEditor.Presentation.ViewModels
 
         partial void OnBackgroundGradientColor1HexChanged(string value)
         {
+            if (!_applyingDocument) _restoredComposition = null;
             if (_isInitializingBackgroundSettings)
             {
                 return;
@@ -160,6 +163,7 @@ namespace ShareX.ImageEditor.Presentation.ViewModels
 
         partial void OnBackgroundGradientColor2HexChanged(string value)
         {
+            if (!_applyingDocument) _restoredComposition = null;
             if (_isInitializingBackgroundSettings)
             {
                 return;
@@ -177,6 +181,7 @@ namespace ShareX.ImageEditor.Presentation.ViewModels
 
         partial void OnBackgroundImagePathChanged(string? value)
         {
+            if (!_applyingDocument) _restoredComposition = null;
             if (_isInitializingBackgroundSettings)
             {
                 return;
@@ -279,8 +284,12 @@ namespace ShareX.ImageEditor.Presentation.ViewModels
             SetCanvasBackground(brush!, bitmap);
         }
 
+        internal int DocumentBackgroundGeneration { get; private set; }
+
         private void SetCanvasBackground(IBrush brush, Bitmap? ownedBitmap = null)
         {
+            DocumentBackgroundGeneration++;
+            if (!_applyingDocument) { _documentBackgroundRaster?.Dispose(); _documentBackgroundRaster = null; }
             Bitmap? previousBitmap = _backgroundBitmap;
             _backgroundBitmap = ownedBitmap;
             CanvasBackground = brush;

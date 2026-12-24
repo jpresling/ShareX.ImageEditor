@@ -49,6 +49,11 @@ namespace ShareX.ImageEditor.Presentation.ViewModels
         [ObservableProperty]
         private bool _isUrlLoading;
 
+        // Project the editor host's replacement policy into the start screen.
+        // Preserve URL import for existing embedded callers by default.
+        [ObservableProperty]
+        private bool _supportsUrlImport = true;
+
         [ObservableProperty]
         private string? _statusMessage;
 
@@ -101,7 +106,10 @@ namespace ShareX.ImageEditor.Presentation.ViewModels
                 ClearStatus();
                 _onLoadFromClipboard();
             });
-            LoadFromUrlCommand = new RelayCommand(() => _onShowUrlInput());
+            LoadFromUrlCommand = new RelayCommand(() =>
+            {
+                if (SupportsUrlImport) _onShowUrlInput();
+            }, () => SupportsUrlImport);
             SubmitUrlCommand = new RelayCommand(SubmitUrl, CanSubmitUrl);
             CancelUrlCommand = new RelayCommand(HideUrlInput);
             CloseCommand = new RelayCommand(() => _onClose());
@@ -129,6 +137,13 @@ namespace ShareX.ImageEditor.Presentation.ViewModels
             SubmitUrlCommand.NotifyCanExecuteChanged();
         }
 
+        partial void OnSupportsUrlImportChanged(bool value)
+        {
+            if (!value) HideUrlInput();
+            LoadFromUrlCommand.NotifyCanExecuteChanged();
+            SubmitUrlCommand.NotifyCanExecuteChanged();
+        }
+
         partial void OnStatusMessageChanged(string? value)
         {
             OnPropertyChanged(nameof(HasStatusMessage));
@@ -136,6 +151,7 @@ namespace ShareX.ImageEditor.Presentation.ViewModels
 
         public void ShowUrlInput(string? initialUrl = null)
         {
+            if (!SupportsUrlImport) return;
             ClearStatus();
             IsUrlInputVisible = true;
             IsUrlLoading = false;
@@ -170,11 +186,12 @@ namespace ShareX.ImageEditor.Presentation.ViewModels
 
         private bool CanSubmitUrl()
         {
-            return IsUrlInputVisible && !IsUrlLoading && !string.IsNullOrWhiteSpace(Url);
+            return SupportsUrlImport && IsUrlInputVisible && !IsUrlLoading && !string.IsNullOrWhiteSpace(Url);
         }
 
         private void SubmitUrl()
         {
+            if (!SupportsUrlImport) return;
             ClearStatus();
 
             string trimmedUrl = Url.Trim();

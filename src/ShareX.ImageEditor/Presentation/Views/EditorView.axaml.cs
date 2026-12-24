@@ -114,17 +114,23 @@ namespace ShareX.ImageEditor.Presentation.Views
             _selectionController.RequestUpdateEffect += OnRequestUpdateEffect;
             _selectionController.SelectionChanged += OnSelectionChanged;
             LayoutUpdated += OnLayoutUpdated;
+            LayoutUpdated += (_, _) => QueueDocumentDirtyCheck();
+            AddHandler(PointerReleasedEvent, (_, _) => QueueDocumentDirtyCheck(), RoutingStrategies.Bubble, handledEventsToo: true);
+            AddHandler(KeyUpEvent, (_, _) => QueueDocumentDirtyCheck(), RoutingStrategies.Bubble, handledEventsToo: true);
+            AddHandler(LostFocusEvent, (_, _) => QueueDocumentDirtyCheck(), RoutingStrategies.Bubble, handledEventsToo: true);
 
             // SIP0018: Subscribe to Core events
-            _editorCore.InvalidateRequested += () => Avalonia.Threading.Dispatcher.UIThread.Post(RenderCore);
+            _editorCore.InvalidateRequested += () => PostDocumentUpdate(RenderCore);
             _editorCore.ImageChanged += () =>
             {
+                _rasterChangeEpoch++;
+                QueueDocumentDirtyCheck();
                 // Capture the one-shot skip synchronously so it applies to the event
                 // raised by the VM->Core sync, not the next unrelated crop/cut/undo event.
                 bool skipVmSync = _skipNextCoreImageChanged;
                 _skipNextCoreImageChanged = false;
 
-                Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+                PostDocumentUpdate(() =>
                 {
                     if (_workspaceDisposed) return;
                     if (_canvasControl != null)
@@ -165,14 +171,14 @@ namespace ShareX.ImageEditor.Presentation.Views
                     }
                 });
             };
-            _editorCore.AnnotationsRestored += () => Avalonia.Threading.Dispatcher.UIThread.Post(OnAnnotationsRestored);
-            _editorCore.AnnotationOrderChanged += () => Avalonia.Threading.Dispatcher.UIThread.Post(OnAnnotationOrderChanged);
+            _editorCore.AnnotationsRestored += () => PostDocumentUpdate(OnAnnotationsRestored);
+            _editorCore.AnnotationOrderChanged += () => PostDocumentUpdate(OnAnnotationOrderChanged);
             _editorCore.HistoryChanged += () =>
             {
                 bool suppressDirtyMark = _suppressNextHistoryDirtyMark;
                 _suppressNextHistoryDirtyMark = false;
 
-                Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+                PostDocumentUpdate(() =>
                 {
                     if (DataContext is MainViewModel vm)
                     {
@@ -529,7 +535,7 @@ namespace ShareX.ImageEditor.Presentation.Views
                 UpdateCursorForTool();
 
                 // Initial load
-                if (vm.PreviewImage != null)
+                if (vm.PreviewImage != null && !_hasRestoredDocument)
                 {
                     bool isInitialImageLoad = _editorCore.SourceImage == null;
                     LoadImageFromViewModel(vm);
@@ -538,7 +544,7 @@ namespace ShareX.ImageEditor.Presentation.Views
                         QueueAutoCopyImageToClipboard(vm);
                     }
                 }
-                else if (vm.ShowStartScreen)
+                else if (vm.PreviewImage == null && vm.ShowStartScreen)
                 {
                     // No image loaded — show the start screen dialog
                     vm.RequestStartScreen();
@@ -939,6 +945,8 @@ namespace ShareX.ImageEditor.Presentation.Views
 
         private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
         {
+            if (_restoringDocument) return;
+            QueueDocumentDirtyCheck();
             if (sender is MainViewModel vm)
             {
                 if (e.PropertyName == nameof(MainViewModel.SelectedColor))
@@ -1262,6 +1270,7 @@ namespace ShareX.ImageEditor.Presentation.Views
 
         internal void BeginInteractionCursorCapture(IPointer pointer, Cursor cursor, CursorAssetLoader.CustomCursorKind? cursorAsset = null)
         {
+            _documentInteractionPointer = pointer;
             ApplyInteractionCursor(cursor, cursorAsset);
 
             var interactionLayer = this.FindControl<Border>("InteractionCaptureLayer");
@@ -1273,6 +1282,7 @@ namespace ShareX.ImageEditor.Presentation.Views
 
         internal void BeginInteractionCursorCapture(IPointer pointer, CursorAssetLoader.CustomCursorKind cursorAsset)
         {
+            _documentInteractionPointer = pointer;
             ApplyInteractionCursor(cursorAsset);
 
             var interactionLayer = this.FindControl<Border>("InteractionCaptureLayer");
@@ -1352,7 +1362,7 @@ namespace ShareX.ImageEditor.Presentation.Views
                         image.Source = null;
                         (source as IDisposable)?.Dispose();
                     }
-                    else if (control is global::Avalonia.Controls.Shapes.Rectangle { Tag: SmartEraserAnnotation } rectangle
+                    else if (control is global::Avalonia.Controls.Shapes.Shape { Tag: SmartEraserAnnotation or BaseEffectAnnotation } rectangle
                         && rectangle.Fill is ImageBrush brush)
                     {
                         rectangle.Fill = null;
@@ -1559,8 +1569,17 @@ namespace ShareX.ImageEditor.Presentation.Views
             // Skip shortcuts when the user is typing in a text field
             if (_parentWindow?.FocusManager?.GetFocusedElement() is TextBox) return;
 
-            // Skip shortcuts when a modal dialog is open (e.g. emoji picker search box)
-            if (DataContext is MainViewModel { IsModalOpen: true }) return;
+            // The standalone start screen also accepts document shortcuts.
+            if (DataContext is MainViewModel { IsModalOpen: true } modalVm)
+            {
+                if (modalVm.ModalContent is StartScreenDialogViewModel &&
+                    modalVm.OpenDocument != null && e.KeyModifiers == KeyModifiers.Control)
+                {
+                    if (e.Key == Key.O) { modalVm.OpenImageCommand.Execute(null); e.Handled = true; }
+                    else if (e.Key == Key.V) { modalVm.RequestLoadFromClipboard(); e.Handled = true; }
+                }
+                return;
+            }
 
             if (HandleEasterEggKeyDown(e)) return;
 
@@ -1698,7 +1717,7 @@ namespace ShareX.ImageEditor.Presentation.Views
                                 {
                                     e.Handled = true;
                                 }
-                                else if (vm.ShowTaskButtons)
+                                else if (vm.ShowTaskButtons && vm.ContinueCommand.CanExecute(null))
                                 {
                                     vm.ContinueCommand.Execute(null);
                                     e.Handled = true;
@@ -1991,6 +2010,18 @@ namespace ShareX.ImageEditor.Presentation.Views
                 }
             }
 
+            if (DataContext is MainViewModel { OpenDocument: { } openDocument } hostVm)
+            {
+                if (droppedItems.OfType<IStorageFile>().FirstOrDefault() is { } droppedFile)
+                {
+                    e.Handled = true;
+                    if (droppedFile.TryGetLocalPath() is { } path) await openDocument(path);
+                    else hostVm.ShowNotification("Open requires a local file.", force: true);
+                }
+                return;
+            }
+
+            if (DataContext is MainViewModel { HasPreviewImage: false } && BlockDocumentReplacement()) return;
             if (droppedItems.Count > 0)
             {
                 foreach (var item in droppedItems)
@@ -2087,13 +2118,11 @@ namespace ShareX.ImageEditor.Presentation.Views
 
         private void OnNewImageRequested(object? sender, EventArgs e)
         {
-            if (DataContext is not MainViewModel vm)
-            {
-                return;
-            }
+            if (DataContext is not MainViewModel vm || vm.IsDocumentOperationBusy) return;
+            if (vm.OpenUntitledDocument == null && BlockDocumentReplacement()) return;
 
             var dialog = new NewImageDialogViewModel(
-                onOk: (result) =>
+                onOk: async (result) =>
                 {
                     vm.IsModalOpen = false;
 
@@ -2101,8 +2130,12 @@ namespace ShareX.ImageEditor.Presentation.Views
                         new SKColor(result.BackgroundColor.R, result.BackgroundColor.G, result.BackgroundColor.B, result.BackgroundColor.A);
 
                     var skBitmap = new SKBitmap(new SKImageInfo(result.Width, result.Height, SKColorType.Bgra8888, SKAlphaType.Premul));
-                    using var canvas = new SKCanvas(skBitmap);
-                    canvas.Clear(color);
+                    using (var canvas = new SKCanvas(skBitmap)) canvas.Clear(color);
+                    if (vm.OpenUntitledDocument is { } openUntitled)
+                    {
+                        using (skBitmap) await openUntitled(skBitmap);
+                        return;
+                    }
 
                     // Clear annotation visuals
                     var annotationCanvas = this.FindControl<Canvas>("AnnotationCanvas");
@@ -2148,6 +2181,12 @@ namespace ShareX.ImageEditor.Presentation.Views
 
         private async void OnOpenImageRequested(object? sender, EventArgs e)
         {
+            if (DataContext is MainViewModel { OpenDocument: { } openDocument })
+            {
+                await openDocument(null);
+                return;
+            }
+            if (BlockDocumentReplacement()) return;
             if (DataContext is not MainViewModel vm)
             {
                 return;
@@ -2194,6 +2233,7 @@ namespace ShareX.ImageEditor.Presentation.Views
         {
             if (vm.ModalContent is StartScreenDialogViewModel existingDialog)
             {
+                existingDialog.SupportsUrlImport = vm.AllowDocumentReplacement;
                 vm.IsModalOpen = true;
                 return existingDialog;
             }
@@ -2239,7 +2279,7 @@ namespace ShareX.ImageEditor.Presentation.Views
                 onOpenRecentFile: path =>
                 {
                     vm.RequestLoadRecentFile(path);
-                });
+                }) { SupportsUrlImport = vm.AllowDocumentReplacement };
 
             vm.ModalContent = dialog;
             vm.IsModalOpen = true;
@@ -2284,6 +2324,12 @@ namespace ShareX.ImageEditor.Presentation.Views
 
         private async void OnLoadFromClipboardRequested(object? sender, EventArgs e)
         {
+            if (DataContext is MainViewModel { OpenClipboardDocument: { } openDocument })
+            {
+                await openDocument();
+                return;
+            }
+            if (BlockDocumentReplacement()) return;
             if (DataContext is not MainViewModel vm) return;
 
             var topLevel = TopLevel.GetTopLevel(this);
@@ -2356,6 +2402,7 @@ namespace ShareX.ImageEditor.Presentation.Views
 
         private async void OnLoadFromUrlRequested(object? sender, string url)
         {
+            if (BlockDocumentReplacement()) return;
             if (DataContext is not MainViewModel vm) return;
 
             StartScreenDialogViewModel? startScreenDialog = vm.ModalContent as StartScreenDialogViewModel;
@@ -2394,8 +2441,14 @@ namespace ShareX.ImageEditor.Presentation.Views
             }
         }
 
-        private void OnLoadRecentFileRequested(object? sender, string filePath)
+        private async void OnLoadRecentFileRequested(object? sender, string filePath)
         {
+            if (DataContext is MainViewModel { OpenDocument: { } openDocument })
+            {
+                await openDocument(filePath);
+                return;
+            }
+            if (BlockDocumentReplacement()) return;
             if (DataContext is not MainViewModel vm) return;
 
             if (!File.Exists(filePath))

@@ -24,12 +24,16 @@
 #endregion License Information (GPL v3)
 
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Markup.Xaml;
+using Avalonia.Markup.Xaml.Styling;
 using Avalonia.Media.Imaging;
 using ShareX.ImageEditor.Hosting;
+using ShareX.ImageEditor.App.Documents;
+using Avalonia.Threading;
 using ShareX.ImageEditor.Presentation.ViewModels;
 using ShareX.ImageEditor.Presentation.Views;
 using SkiaSharp;
@@ -53,12 +57,23 @@ namespace ShareX.ImageEditor.App
 
                 ImageEditorOptions options = new ImageEditorOptions();
 
-#if DEBUG
-                options.ShowExitConfirmation = false;
-#endif
+                options.ShowExitConfirmation = true;
+                options.AutoCloseEditorOnTask = false;
 
                 EditorWindow window = new EditorWindow(options);
                 desktop.MainWindow = window;
+                var editorView = window.FindControl<EditorView>("EditorViewControl");
+                if (editorView?.FindControl<Border>("EditorModalOverlay") is { } dialogs)
+                {
+                    // Give standalone dialogs their ShareX surfaces without changing the editing toolbar.
+                    dialogs.Resources.MergedDictionaries.Add(new ResourceInclude(new Uri("avares://ShareX.ImageEditor/"))
+                    {
+                        Source = new Uri("avares://ShareX.ImageEditor/Presentation/Theming/ImageEditorTheme.axaml")
+                    });
+                }
+#if DEBUG
+                DocumentRestoreSmoke.Schedule(window, desktop.Args);
+#endif
 
                 if (window.DataContext is MainViewModel vm)
                 {
@@ -66,20 +81,34 @@ namespace ShareX.ImageEditor.App
                     vm.ShowTaskButtons = true;
                     vm.UseContinueWorkflow = false;
                     vm.ShowBottomToolbar = true;
-                    vm.ShowStartScreen = true;
-
-                    string? imagePath = GetImagePathFromArgs(desktop.Args);
-
-                    if (imagePath != null)
-                    {
-                        window.LoadImage(imagePath);
-                    }
-                    else
-                    {
 #if DEBUG
-                        LoadExampleImage(vm);
+                    if (desktop.Args is ["--document-restore-smoke", _] && ReadExampleImage() is { } smokeImage)
+                        vm.UpdatePreview(smokeImage);
 #endif
-                    }
+                    var session = new StandaloneDocumentSession(window);
+                    window.Closed += (_, _) => session.Dispose();
+                    window.Loaded += (_, _) => Dispatcher.UIThread.Post(async () =>
+                    {
+                        string[] args = desktop.Args ?? [];
+#if DEBUG
+                        if (args is ["--document-restore-smoke", _]) return;
+#endif
+                        if (args.Length == 1) await session.OpenAsync(args[0]);
+                        else if (args.Length > 1) session.Report("Supply exactly one image or .sxedit project path.");
+                        else
+                        {
+#if DEBUG
+                            using var sample = ReadExampleImage();
+                            if (sample != null)
+                            {
+                                await session.OpenUntitledAsync(sample, unsaved: false);
+                                return;
+                            }
+#endif
+                            window.EnableDocumentChangeTracking();
+                            vm.RequestStartScreen();
+                        }
+                    });
 
                     vm.CopyRequested += async () =>
                     {
@@ -110,44 +139,12 @@ namespace ShareX.ImageEditor.App
             base.OnFrameworkInitializationCompleted();
         }
 
-        private static readonly string[] ImageExtensions = [".png", ".jpg", ".jpeg", ".gif", ".bmp", ".tiff", ".tif", ".webp", ".ico"];
-
-        private string? GetImagePathFromArgs(string[]? args)
+#if DEBUG
+        private static SKBitmap? ReadExampleImage()
         {
-            if (args == null || args.Length == 0)
-            {
-                return null;
-            }
-
-            string filePath = args[0];
-
-            if (File.Exists(filePath))
-            {
-                string extension = Path.GetExtension(filePath);
-
-                if (Array.Exists(ImageExtensions, ext => ext.Equals(extension, StringComparison.OrdinalIgnoreCase)))
-                {
-                    return filePath;
-                }
-            }
-
-            return null;
+            string path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Assets", "Sample.png");
+            return File.Exists(path) ? SKBitmap.Decode(path) : null;
         }
-
-        private void LoadExampleImage(MainViewModel vm)
-        {
-            string location = AppDomain.CurrentDomain.BaseDirectory;
-            string path = Path.Combine(location, "Assets", "Sample.png");
-
-            if (File.Exists(path))
-            {
-                using (FileStream stream = File.OpenRead(path))
-                {
-                    SKBitmap skBitmap = SKBitmap.Decode(stream);
-
-                    vm.UpdatePreview(skBitmap);
-                }
-            }
-        }
+#endif
     }
 }

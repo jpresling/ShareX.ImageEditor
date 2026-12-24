@@ -334,6 +334,11 @@ public class EditorZoomController
         };
     }
 
+    internal void ResetDocumentInteraction()
+    {
+        _isPanning = false; _isPointerZooming = false; _lastZoom = 1;
+    }
+
     public void ResetScrollViewerOffset()
     {
         var scrollViewer = _view.FindControl<ScrollViewer>("CanvasScrollViewer");

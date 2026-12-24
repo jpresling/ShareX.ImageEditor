@@ -35,6 +35,7 @@ using ShareX.ImageEditor.Hosting;
 using ShareX.ImageEditor.Localization;
 using ShareX.ImageEditor.Presentation.Emoji;
 using ShareX.ImageEditor.Presentation.Theming;
+using SkiaSharp;
 using System.Collections.ObjectModel;
 
 namespace ShareX.ImageEditor.Presentation.ViewModels
@@ -103,7 +104,22 @@ namespace ShareX.ImageEditor.Presentation.ViewModels
         private bool _showTaskButtons = true;
 
         [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(ShowPinToScreenButton))]
+        [NotifyPropertyChangedFor(nameof(ShowPrintButton))]
+        [NotifyPropertyChangedFor(nameof(ShowUploadButton))]
         private bool _showBottomToolbar = true;
+
+        // Hosts may opt into hiding actions for which they supply no callback.
+        // Keep the existing embedded toolbar defaults.
+        [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(ShowPinToScreenButton))]
+        [NotifyPropertyChangedFor(nameof(ShowPrintButton))]
+        [NotifyPropertyChangedFor(nameof(ShowUploadButton))]
+        private bool _hideUnsupportedHostActions;
+
+        public bool ShowPinToScreenButton => ShowBottomToolbar && (!HideUnsupportedHostActions || _pinRequested != null);
+        public bool ShowPrintButton => ShowBottomToolbar && (!HideUnsupportedHostActions || _printRequested != null);
+        public bool ShowUploadButton => ShowBottomToolbar && (!HideUnsupportedHostActions || _uploadRequested != null);
 
         [ObservableProperty]
         [NotifyPropertyChangedFor(nameof(AreToolbarsHidden))]
@@ -145,6 +161,12 @@ namespace ShareX.ImageEditor.Presentation.ViewModels
         [ObservableProperty]
         private bool _useContinueWorkflow;
 
+        // Embedded hosts consume EditorTaskResult when the window closes. Standalone
+        // sessions have no task-completion consumer and must opt out of this action.
+        [ObservableProperty]
+        [NotifyCanExecuteChangedFor(nameof(ContinueCommand))]
+        private bool _supportsTaskCompletion = true;
+
         public string ContinueButtonTooltip => UseContinueWorkflow ? Strings.MainViewModel_ContinueEnter : Strings.MainViewModel_RunAfterCaptureTasksEnter;
 
         partial void OnUseContinueWorkflowChanged(bool value)
@@ -155,9 +177,10 @@ namespace ShareX.ImageEditor.Presentation.ViewModels
         [ObservableProperty]
         private EditorTaskResult _taskResult = EditorTaskResult.None;
 
-        [RelayCommand]
+        [RelayCommand(CanExecute = nameof(SupportsTaskCompletion))]
         private void Continue()
         {
+            if (!SupportsTaskCompletion || IsDocumentOperationBusy) return;
             TaskResult = EditorTaskResult.Continue;
             CloseRequested?.Invoke(this, EventArgs.Empty);
         }
@@ -174,8 +197,19 @@ namespace ShareX.ImageEditor.Presentation.ViewModels
             ShowToolbars = !ShowToolbars;
         }
 
+        // Standalone hosts can take ownership of replacement without changing embedded defaults.
+        internal Func<string?, Task>? OpenDocument { get; set; }
+        internal Func<SKBitmap, Task>? OpenUntitledDocument { get; set; }
+        internal Func<Task>? OpenClipboardDocument { get; set; }
+
+        public bool AllowDocumentReplacement { get; set; } = true;
+        public bool IsDocumentOperationBusy { get; set; }
+        public event Action? DocumentDirtyCheckRequested;
+
         public void RequestClose(bool ignoreModal = false)
         {
+            if (IsDocumentOperationBusy) { ShowNotification("Please wait for the document operation to finish."); return; }
+            DocumentDirtyCheckRequested?.Invoke();
             if (IsModalOpen && !ignoreModal)
             {
                 return;
@@ -243,9 +277,14 @@ namespace ShareX.ImageEditor.Presentation.ViewModels
 
         private async Task SaveAndCloseAfterConfirmationAsync()
         {
-            await RequestSaveAsync();
-            CloseModal();
-            CloseRequested?.Invoke(this, EventArgs.Empty);
+            CloseModal(); // A confirmation modal must not block the document capture.
+            try
+            {
+                string? savedPath = await RequestSaveAsync();
+                if (!string.IsNullOrWhiteSpace(savedPath) && !IsDirty)
+                    CloseRequested?.Invoke(this, EventArgs.Empty);
+            }
+            catch (Exception ex) { ShowNotification($"Save failed. The document remains open. {ex.Message}"); }
         }
 
         // Export events
@@ -279,24 +318,24 @@ namespace ShareX.ImageEditor.Presentation.ViewModels
         private Action? _printRequested;
         public event Action? PrintRequested
         {
-            add { _printRequested += value; PrintCommand.NotifyCanExecuteChanged(); }
-            remove { _printRequested -= value; PrintCommand.NotifyCanExecuteChanged(); }
+            add { _printRequested += value; PrintCommand.NotifyCanExecuteChanged(); OnPropertyChanged(nameof(ShowPrintButton)); }
+            remove { _printRequested -= value; PrintCommand.NotifyCanExecuteChanged(); OnPropertyChanged(nameof(ShowPrintButton)); }
         }
         public bool CanPrint() => _printRequested != null && HasPreviewImage;
 
         private Action? _pinRequested;
         public event Action? PinRequested
         {
-            add { _pinRequested += value; PinToScreenCommand.NotifyCanExecuteChanged(); }
-            remove { _pinRequested -= value; PinToScreenCommand.NotifyCanExecuteChanged(); }
+            add { _pinRequested += value; PinToScreenCommand.NotifyCanExecuteChanged(); OnPropertyChanged(nameof(ShowPinToScreenButton)); }
+            remove { _pinRequested -= value; PinToScreenCommand.NotifyCanExecuteChanged(); OnPropertyChanged(nameof(ShowPinToScreenButton)); }
         }
         public bool CanPinToScreen() => _pinRequested != null && HasPreviewImage;
 
         private Action? _uploadRequested;
         public event Action? UploadRequested
         {
-            add { _uploadRequested += value; UploadCommand.NotifyCanExecuteChanged(); }
-            remove { _uploadRequested -= value; UploadCommand.NotifyCanExecuteChanged(); }
+            add { _uploadRequested += value; UploadCommand.NotifyCanExecuteChanged(); OnPropertyChanged(nameof(ShowUploadButton)); }
+            remove { _uploadRequested -= value; UploadCommand.NotifyCanExecuteChanged(); OnPropertyChanged(nameof(ShowUploadButton)); }
         }
         public bool CanUpload() => _uploadRequested != null && HasPreviewImage;
 
@@ -481,7 +520,7 @@ namespace ShareX.ImageEditor.Presentation.ViewModels
 
         private void RefreshSmartPaddingState(bool ensureCache = false, bool forceCacheRefresh = false)
         {
-            if (ensureCache && AreBackgroundEffectsActive)
+            if (ensureCache && AreBackgroundEffectsActive && _restoredComposition == null && !_applyingDocument)
             {
                 EnsureSmartPaddingCache(forceCacheRefresh);
             }
@@ -499,6 +538,7 @@ namespace ShareX.ImageEditor.Presentation.ViewModels
                 return;
             }
 
+            if (!_applyingDocument) _restoredComposition = null;
             ImageWidth = width;
             ImageHeight = height;
             HasPreviewImage = hasImage;
@@ -520,6 +560,7 @@ namespace ShareX.ImageEditor.Presentation.ViewModels
 
         private void OnPreviewImageChanged(Bitmap? value)
         {
+            if (_applyingDocument) return;
             if (value != null)
             {
                 var pixelSize = value.PixelSize;
@@ -562,7 +603,8 @@ namespace ShareX.ImageEditor.Presentation.ViewModels
         /// </summary>
         public bool IsSmartPaddingInProgress => _isApplyingSmartPadding;
 
-        public Thickness SmartPaddingThickness => AreBackgroundEffectsActive ? new Thickness(BackgroundPadding) : new Thickness(0);
+        public Thickness SmartPaddingThickness => !AreBackgroundEffectsActive ? new Thickness(0) :
+            _restoredComposition is { } c ? Insets(c.ResolvedSmartPadding) : new Thickness(BackgroundPadding);
 
         public IBrush SmartPaddingColor
         {
@@ -572,6 +614,8 @@ namespace ShareX.ImageEditor.Presentation.ViewModels
                 {
                     return Brushes.Transparent;
                 }
+
+                if (_restoredComposition is { } c) return new SolidColorBrush(Color.Parse(c.ResolvedSmartPaddingColor));
 
                 try
                 {
@@ -651,15 +695,12 @@ namespace ShareX.ImageEditor.Presentation.ViewModels
         private EditorCore? _editorCore;
 
         private bool _isPreviewingEffect;
-        public bool AreBackgroundEffectsActive => IsSettingsPanelOpen && !_isPreviewingEffect;
+        public bool AreBackgroundEffectsActive => BackgroundEffectsEnabled && !_isPreviewingEffect;
         public IBrush EffectiveCanvasBackground => AreBackgroundEffectsActive ? CanvasBackground : Brushes.Transparent;
 
         partial void OnIsSettingsPanelOpenChanged(bool value)
         {
-            // Toggle background effects visibility
-            OnPropertyChanged(nameof(AreBackgroundEffectsActive));
-            OnPropertyChanged(nameof(EffectiveCanvasBackground));
-            RefreshSmartPaddingState(ensureCache: value && _originalSourceImage != null, forceCacheRefresh: value);
+            // Panel visibility is presentation state, independent of document composition.
             RefreshToolbarItemActiveStates();
         }
 
@@ -985,6 +1026,9 @@ namespace ShareX.ImageEditor.Presentation.ViewModels
                 sb.Append($" - {width}x{height}");
             }
 
+            if (string.IsNullOrEmpty(fileName) && width > 0 && height > 0 && OpenUntitledDocument != null)
+                fileName = "Untitled";
+
             if (!string.IsNullOrEmpty(fileName))
             {
                 sb.Append($" - {fileName}");
@@ -1006,12 +1050,10 @@ namespace ShareX.ImageEditor.Presentation.ViewModels
             }
         }
 
-        partial void OnImageFilePathChanged(string? value)
-        {
-            // Refresh window title when file path changes (after Save / Save As)
-            var fileName = GetFileNameFromPath(value);
-            WindowTitle = BuildWindowTitle(ImageWidth, ImageHeight, fileName);
-        }
+        partial void OnImageFilePathChanged(string? value) => RefreshDocumentTitle();
+
+        internal void RefreshDocumentTitle() =>
+            WindowTitle = BuildWindowTitle(ImageWidth, ImageHeight, GetFileNameFromPath(ImageFilePath));
 
         public void AttachEditorCore(EditorCore editorCore)
         {
@@ -1045,12 +1087,14 @@ namespace ShareX.ImageEditor.Presentation.ViewModels
 
         partial void OnSelectedOutputRatioChanged(string value)
         {
+            if (!_applyingDocument) _restoredComposition = null;
             TargetOutputAspectRatio = ParseAspectRatio(value);
             UpdateCanvasProperties();
         }
 
         partial void OnBackgroundMarginChanged(double value)
         {
+            if (!_applyingDocument) _restoredComposition = null;
             if (_isInitializingBackgroundSettings)
             {
                 return;
@@ -1062,6 +1106,7 @@ namespace ShareX.ImageEditor.Presentation.ViewModels
 
         partial void OnBackgroundPaddingChanged(double value)
         {
+            if (!_applyingDocument) _restoredComposition = null;
             if (_isInitializingBackgroundSettings)
             {
                 return;
@@ -1074,6 +1119,7 @@ namespace ShareX.ImageEditor.Presentation.ViewModels
 
         partial void OnBackgroundSmartPaddingChanged(bool value)
         {
+            if (!_applyingDocument) _restoredComposition = null;
             if (_isInitializingBackgroundSettings)
             {
                 return;
@@ -1091,6 +1137,7 @@ namespace ShareX.ImageEditor.Presentation.ViewModels
 
         partial void OnBackgroundRoundedCornerChanged(double value)
         {
+            if (!_applyingDocument) _restoredComposition = null;
             if (_isInitializingBackgroundSettings)
             {
                 return;
@@ -1102,6 +1149,7 @@ namespace ShareX.ImageEditor.Presentation.ViewModels
 
         partial void OnBackgroundShadowRadiusChanged(double value)
         {
+            if (!_applyingDocument) _restoredComposition = null;
             if (_isInitializingBackgroundSettings)
             {
                 return;
@@ -1255,6 +1303,7 @@ namespace ShareX.ImageEditor.Presentation.ViewModels
         [RelayCommand]
         private void ToggleSettingsPanel()
         {
+            if (!IsSettingsPanelOpen) BackgroundEffectsEnabled = true;
             IsSettingsPanelOpen = !IsSettingsPanelOpen;
         }
 
@@ -1341,6 +1390,7 @@ namespace ShareX.ImageEditor.Presentation.ViewModels
         [RelayCommand(CanExecute = nameof(CanPrint))]
         private void Print()
         {
+            if (!CanPrint()) return;
             _printRequested?.Invoke();
             ShowTaskActionNotification(Strings.MainViewModel_ImagePrinted, EditorIcons.ActionPrint);
             CloseAfterTaskActionIfEnabled();
@@ -1349,6 +1399,7 @@ namespace ShareX.ImageEditor.Presentation.ViewModels
         [RelayCommand(CanExecute = nameof(CanPinToScreen))]
         private void PinToScreen()
         {
+            if (!CanPinToScreen()) return;
             _pinRequested?.Invoke();
             ShowTaskActionNotification(Strings.MainViewModel_ImagePinnedToScreen, EditorIcons.ActionPinToScreen);
             CloseAfterTaskActionIfEnabled();
@@ -1357,6 +1408,7 @@ namespace ShareX.ImageEditor.Presentation.ViewModels
         [RelayCommand(CanExecute = nameof(CanUpload))]
         private async Task Upload()
         {
+            if (!CanUpload()) return;
             _uploadRequested?.Invoke();
             ShowTaskActionNotification(Strings.MainViewModel_ImageIsUploading, EditorIcons.ActionUpload);
             CloseAfterTaskActionIfEnabled();

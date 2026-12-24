@@ -310,6 +310,15 @@ namespace ShareX.ImageEditor.Presentation.ViewModels
 
         private void UpdateCanvasProperties()
         {
+            if (_restoredComposition is { } c && AreBackgroundEffectsActive)
+            {
+                CanvasPadding = Insets(c.ResolvedCanvasPadding);
+                var shadow = c.ResolvedShadow;
+                CanvasShadow = new BoxShadows(new BoxShadow { OffsetX = shadow.OffsetX, OffsetY = shadow.OffsetY,
+                    Blur = shadow.Blur, Spread = shadow.Spread, Color = Color.Parse(shadow.Color ?? "#00000000"), IsInset = shadow.Inset });
+                CanvasCornerRadius = c.ResolvedCornerRadius;
+                return;
+            }
             if (AreBackgroundEffectsActive)
             {
                 CanvasPadding = CalculateOutputPadding(BackgroundMargin, TargetOutputAspectRatio);

@@ -57,6 +57,7 @@ namespace ShareX.ImageEditor.Presentation.Views
             vm.LoadFromUrlRequested += OnLoadFromUrlRequested;
             vm.LoadRecentFileRequested += OnLoadRecentFileRequested;
             vm.CopyRequested += OnCopyImageRequested;
+            vm.DocumentDirtyCheckRequested += RefreshDocumentDirtyState;
             vm.SaveRequested += OnSaveRequested;
             vm.SaveAsRequested += OnSaveAsRequested;
             vm.OpenOptionsPanelRequested += OnOpenOptionsPanelRequested;
@@ -90,6 +91,7 @@ namespace ShareX.ImageEditor.Presentation.Views
             vm.LoadFromUrlRequested -= OnLoadFromUrlRequested;
             vm.LoadRecentFileRequested -= OnLoadRecentFileRequested;
             vm.CopyRequested -= OnCopyImageRequested;
+            vm.DocumentDirtyCheckRequested -= RefreshDocumentDirtyState;
             vm.SaveRequested -= OnSaveRequested;
             vm.SaveAsRequested -= OnSaveAsRequested;
             vm.OpenOptionsPanelRequested -= OnOpenOptionsPanelRequested;

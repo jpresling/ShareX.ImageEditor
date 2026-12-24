@@ -56,7 +56,7 @@ namespace ShareX.ImageEditor.Presentation.ViewModels
         public IReadOnlyList<StepType> AvailableStepTypes => _availableStepTypes;
 
         [ObservableProperty]
-        private string _selectedColor = "#EF4444";
+        private string _selectedColor = ImageEditorOptions.PrimaryColor.ToString();
 
         // Add a brush version for the dropdown control
         public IBrush SelectedColorBrush

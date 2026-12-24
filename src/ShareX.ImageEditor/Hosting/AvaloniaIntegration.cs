@@ -233,6 +233,7 @@ namespace ShareX.ImageEditor.Hosting
 
                     if (openBackgroundPanel)
                     {
+                        vm.BackgroundEffectsEnabled = true;
                         vm.IsSettingsPanelOpen = true;
                     }
                 }

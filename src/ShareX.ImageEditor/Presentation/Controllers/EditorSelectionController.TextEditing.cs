@@ -38,9 +38,18 @@ public partial class EditorSelectionController
 {
     private TextBox? _balloonTextEditor;
 
+    internal void ResetDocumentInteraction()
+    {
+        if (_balloonTextEditor != null) (_balloonTextEditor.Parent as Panel)?.Children.Remove(_balloonTextEditor);
+        _balloonTextEditor = null;
+        ClearSelection();
+    }
+
     private void ShowSpeechBalloonTextEditor(SpeechBalloonControl balloonControl)
     {
-        if (balloonControl.Annotation == null) return;
+        if (balloonControl.Annotation == null ||
+            _view.FindControl<Canvas>("AnnotationCanvas")?.Children.Contains(balloonControl) != true) return;
+        int generation = _view.DocumentGeneration;
 
         // Use OverlayCanvas to ensure TextBox is on top of everything
         var overlay = _view.FindControl<Canvas>("OverlayCanvas");
@@ -96,6 +105,7 @@ public partial class EditorSelectionController
 
         textBox.LostFocus += (s, args) =>
         {
+            if (!_view.IsCurrentDocument(generation)) return;
             if (s is TextBox tb)
             {
                 annotation.Text = tb.Text ?? string.Empty;
@@ -120,6 +130,7 @@ public partial class EditorSelectionController
 
     private void AttachTextBoxEditHandlers(TextBox tb)
     {
+        int generation = _view.DocumentGeneration;
         EventHandler<FocusChangedEventArgs>? lostFocusHandler = null;
         EventHandler<KeyEventArgs>? keyDownHandler = null;
         EventHandler<KeyEventArgs>? keyUpHandler = null;
@@ -130,6 +141,7 @@ public partial class EditorSelectionController
             if (keyDownHandler != null) tb.KeyDown -= keyDownHandler;
             if (keyUpHandler != null) tb.KeyUp -= keyUpHandler;
 
+            if (!_view.IsCurrentDocument(generation)) return;
             tb.IsHitTestVisible = false;
 
             if (tb.Tag is Annotation annotation)

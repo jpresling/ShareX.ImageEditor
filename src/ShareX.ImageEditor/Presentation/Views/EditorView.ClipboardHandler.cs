@@ -114,6 +114,12 @@ namespace ShareX.ImageEditor.Presentation.Views
 
         private async void OnPasteRequested(object? sender, EventArgs e)
         {
+            if (DataContext is MainViewModel { HasPreviewImage: false, OpenClipboardDocument: { } openClipboard })
+            {
+                await openClipboard();
+                return;
+            }
+
             var topLevel = TopLevel.GetTopLevel(this);
             if (topLevel == null) return;
             var clipboard = topLevel.Clipboard;
@@ -163,6 +169,7 @@ namespace ShareX.ImageEditor.Presentation.Views
 
             // Clone again from clipboard so we can paste multiple times
             var newAnnotation = _clipboardAnnotation.Clone();
+            newAnnotation.Id = Guid.NewGuid(); // A pasted annotation is a new editable object.
 
             // Offset position so it's visible (10px offset)
             const float offset = 20f;
@@ -346,6 +353,7 @@ namespace ShareX.ImageEditor.Presentation.Views
 
             // Deep clone the annotation (ImageAnnotation.Clone deep-copies the bitmap)
             var clone = annotation.Clone();
+            clone.Id = Guid.NewGuid(); // Keep persistence IDs unique; snapshot/history clones retain theirs.
 
             // Offset the duplicate by 20px
             const float offset = 20f;

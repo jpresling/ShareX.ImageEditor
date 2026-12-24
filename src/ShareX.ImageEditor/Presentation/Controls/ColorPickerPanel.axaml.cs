@@ -26,9 +26,12 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Controls.Templates;
+using Avalonia.VisualTree;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
 using Avalonia.Media;
+using ShareX.ImageEditor.Hosting;
 using ShareX.ImageEditor.Presentation.Views;
 
 namespace ShareX.ImageEditor.Presentation.Controls
@@ -48,6 +51,7 @@ namespace ShareX.ImageEditor.Presentation.Controls
             AvaloniaProperty.Register<ColorPickerPanel, Popup?>(nameof(HostPopup));
 
         private bool _isScreenColorPickerOpen;
+        private bool _isPaletteInitialized;
 
         public Color SelectedColorValue
         {
@@ -70,11 +74,22 @@ namespace ShareX.ImageEditor.Presentation.Controls
         public ColorPickerPanel()
         {
             AvaloniaXamlLoader.Load(this);
+            var colorView = this.FindControl<ColorView>("ColorViewControl")!;
+            colorView.TemplateApplied += (_, _) => ApplySwatchTemplate(colorView);
             Loaded += OnLoaded;
+        }
+
+        private void ApplySwatchTemplate(ColorView colorView)
+        {
+            // The Fluent template assigns ItemTemplate locally, so a style setter
+            // cannot override it. Retain the stock ListBox and replace only its content.
+            if (colorView.GetVisualDescendants().OfType<ListBox>().FirstOrDefault() is { } palette)
+                palette.ItemTemplate = (IDataTemplate)Resources["PaletteSwatchTemplate"]!;
         }
 
         private void OnLoaded(object? sender, RoutedEventArgs e)
         {
+            if (_isPaletteInitialized) return;
             var colorView = this.FindControl<ColorView>("ColorViewControl");
             if (colorView?.PaletteColors == null)
             {
@@ -88,10 +103,18 @@ namespace ShareX.ImageEditor.Presentation.Controls
                 return;
             }
 
-            paletteColors[count - 13] = Color.FromArgb(255, 235, 235, 235);
-            paletteColors[count - 7] = Color.FromArgb(255, 20, 20, 20);
+            // Use the configured annotation red instead of a near-identical Fluent red.
+            paletteColors[0] = ImageEditorOptions.PrimaryColor;
+            paletteColors[count - 13] = Colors.White;
+            paletteColors[count - 7] = Colors.Black;
             paletteColors[count - 1] = Colors.Transparent;
+            foreach (var color in new[] { ImageEditorOptions.SecondaryColor, Colors.Yellow, ImageEditorOptions.DefaultShadowColor })
+            {
+                if (!paletteColors.Contains(color)) paletteColors.Add(color);
+            }
             colorView.PaletteColors = paletteColors;
+            ApplySwatchTemplate(colorView);
+            _isPaletteInitialized = true;
         }
 
         private async void OnScreenColorPickerClick(object? sender, RoutedEventArgs e)

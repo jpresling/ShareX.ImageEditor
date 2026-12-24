@@ -33,6 +33,8 @@ namespace ShareX.ImageEditor.Presentation.ViewModels
     {
         public string Title { get; }
         public string Message { get; }
+        public string YesLabel { get; init; } = Strings.ConfirmationDialogView_Yes;
+        public string NoLabel { get; init; } = Strings.ConfirmationDialogView_No;
 
         public IRelayCommand YesCommand { get; }
         public IRelayCommand NoCommand { get; }

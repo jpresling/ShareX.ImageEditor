@@ -5,7 +5,7 @@
             "name": "C#: ShareX.ImageEditor Debug",
             "type": "dotnet",
             "request": "launch",
-            "projectPath": "${workspaceFolder}/src/ShareX.ImageEditor.Loader/ShareX.ImageEditor.Loader.csproj"
+            "projectPath": "${workspaceFolder}/src/ShareX.ImageEditor.App/ShareX.ImageEditor.App.csproj"
         }
     ]
 }

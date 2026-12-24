@@ -1,16 +1,35 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:cp="clr-namespace:Avalonia.Controls;assembly=Avalonia.Controls.ColorPicker"
+             xmlns:media="using:Avalonia.Media"
+             xmlns:converters="using:ShareX.ImageEditor.Presentation.Converters"
              xmlns:theming="using:ShareX.ImageEditor.Presentation.Theming"
              x:Class="ShareX.ImageEditor.Presentation.Controls.ColorPickerPanel"
              x:Name="ColorPickerPanelRoot">
+    <UserControl.Resources>
+        <converters:PaletteColorLabelConverter x:Key="PaletteColorLabel"/>
+        <DataTemplate x:Key="PaletteSwatchTemplate" DataType="{x:Type media:Color}" x:DataType="media:Color">
+            <Panel AutomationProperties.Name="{Binding Converter={StaticResource PaletteColorLabel}}"
+                   HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+                <ToolTip.Tip>
+                    <TextBlock Text="{Binding Converter={StaticResource PaletteColorLabel}}"
+                               TextWrapping="NoWrap" UseLayoutRounding="False"/>
+                </ToolTip.Tip>
+                <Border Background="{DynamicResource ColorControlCheckeredBackgroundBrush}"/>
+                <Border>
+                    <Border.Background><SolidColorBrush Color="{Binding}"/></Border.Background>
+                </Border>
+            </Panel>
+        </DataTemplate>
+    </UserControl.Resources>
     <StackPanel>
         <cp:ColorView x:Name="ColorViewControl"
                       Color="{Binding SelectedColorValue, ElementName=ColorPickerPanelRoot, Mode=TwoWay}"
                       IsAlphaVisible="True"
                       IsColorPreviewVisible="True"
                       SelectedIndex="1"
-                      HsvColor="{Binding SelectedHsvColor, ElementName=ColorPickerPanelRoot, Mode=TwoWay}"/>
+                      HsvColor="{Binding SelectedHsvColor, ElementName=ColorPickerPanelRoot, Mode=TwoWay}">
+        </cp:ColorView>
 
         <Button
                 Margin="4"
