@@ -11,11 +11,24 @@ The ShareX sample, application icons and cursor assets are unchanged from
 the upstream project. Names and marks belong to their respective owners.
 No endorsement by ShareX is implied.
 
+This product includes DNG technology under license by Adobe Systems Incorporated.
+
 The licenses/ folder in the portable build preserves NuGet package metadata
-and supplied notices, including .NET, ANGLE, SkiaSharp, HarfBuzzSharp,
+and supplied notices, including the MIT .NET apphost, ANGLE, SkiaSharp, HarfBuzzSharp,
 ONNX Runtime, CommunityToolkit, System.Numerics.Tensors and Newtonsoft.Json.
 The build uses the ONNX Runtime DirectML provider. It does not redistribute
 Microsoft's DirectML system library, debugging layer or any AI model.
+The .NET runtime is supplied separately by the user. See DEPENDENCY_SOURCES.md
+for revisions and the package notices for the terms of each component.
+Original licence grants remain in effect.
+
+Tmds.DBus.Protocol 0.94.2
+=========================
+The accompanying COPYING file preserves all upstream credits and permission
+terms from revision c75cbb3932b8f51959584357525d8550625d09c2 verbatim.
+Source tree: licenses/Tmds.DBus.Protocol/0.94.2/COPYING
+Windows ZIP: licenses/tmds.dbus.protocol/0.94.2/COPYING
+https://github.com/tmds/Tmds.DBus/blob/c75cbb3932b8f51959584357525d8550625d09c2/COPYING
 
 MIT components
 ==============
@@ -25,7 +38,7 @@ Avalonia.BuildServices, Copyright 2023-2025 © The AvaloniaUI Project
 MicroCom.Runtime, Copyright 2021 © Nikita Tsukanov
 SharpGen.Runtime and SharpGen.Runtime.COM, (c) 2010-2017 Alexandre Mutel,
 2017-2023 Jeremy Koritzinsky, 2023-2024 Amer Koleci
-Tmds.DBus.Protocol, Copyright Tom Deseyn
+Copyright (c) 2010-2017 Alexandre Mutel, 2017 Jeremy Koritzinsky
 Vortice.Direct2D1, Vortice.DirectX, Vortice.DXGI and Vortice.Mathematics,
 Copyright (c) Amer Koleci and Contributors
 

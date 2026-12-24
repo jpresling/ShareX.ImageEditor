@@ -1,9 +1,10 @@
 # Editable document snapshot: Phase 2
 
-`Core/Documents/EditorDocumentSnapshot` is the owned, detached boundary between
-the live editor and a future codec. It reuses the existing `Annotation` subclasses;
-it is an in-memory model, **not a JSON/file contract**. No Save/Open command or
-standalone workflow calls it yet. The legacy `.xann` service is unchanged.
+**Historical design note.** Phase 2 introduced `Core/Documents/EditorDocumentSnapshot`
+as an owned, detached in-memory model using existing `Annotation` subclasses.
+Preview 1 uses snapshots in the [standalone workflow](STANDALONE_WORKFLOW.md).
+The [V1 codec](PROJECT_FORMAT.md) defines the file format. Legacy `.xann`
+behaviour remains separate.
 
 ## APIs and consistency
 

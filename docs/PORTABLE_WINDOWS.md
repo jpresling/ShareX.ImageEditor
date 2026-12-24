@@ -1,5 +1,7 @@
 # ShareX Editable Editor — Public Preview 1 for Windows x64
 
+Unofficial standalone preview based on ShareX.ImageEditor.
+
 Open a screenshot, draw an arrow and press **Ctrl+S**. The editor saves
 an editable `.sxedit` project and a flattened PNG beside the original.
 Reopen the project to move that arrow or correct text, even if the source
@@ -13,24 +15,30 @@ before sharing it.
 
 ## Download, verify and start
 
+The ZIP is **unsigned** and requires the [Microsoft .NET 10 Runtime for Windows x64](https://dotnet.microsoft.com/en-us/download/dotnet/10.0).
+Choose **.NET Runtime → Windows → x64** and use the latest serviced 10.0.x
+installer if needed. In PowerShell, `dotnet --list-runtimes` on x64 should
+show `Microsoft.NETCore.App 10.0.x`. Only developers need the SDK.
+Keep Windows protections enabled.
+
 1. From the [unofficial pre-release](https://github.com/jpresling/ShareX.ImageEditor/releases/tag/editable-preview-1), download
-   `ShareX-Editable-Editor-0.2.0-win-x64.zip` and its `.sha256` file to one folder.
+   `ShareX-Editable-Editor-0.2.0-win-x64-fdd.zip` and its `.sha256` file to one folder.
    The source archives contain code, not the Windows application.
 2. In PowerShell in that folder, run the commands below. Compare the hash
    with the digest on the release page as well. Stop if either differs.
 
 ```powershell
-$zip = 'ShareX-Editable-Editor-0.2.0-win-x64.zip'
+$zip = 'ShareX-Editable-Editor-0.2.0-win-x64-fdd.zip'
 $expected = ((Get-Content -LiteralPath "$zip.sha256" -Raw) -split '\s+')[0]
 $actual = (Get-FileHash -Algorithm SHA256 -LiteralPath $zip).Hash
 if ($actual -ne $expected) { throw 'Checksum mismatch' }
 $actual
 ```
 
-3. Use **Extract All** into a new folder. Keep everything together and open
+3. Use **Extract All** into a new empty folder, away from older builds. Open
    `ShareX.ImageEditor.App.exe` from the extracted folder. This unsigned
    preview may trigger a Windows warning. Keep protections enabled. There
-   is no installer, capture tool or file association. .NET 10 is included.
+   is no installer, capture tool or file association. Keep all files together.
 4. Use **Ctrl+O** to open an image in a writable folder. Finish text edits
    and confirm or cancel previews before **Ctrl+S**. For `photo.jpg`, expect
    `photo.annotated.sxedit` and `photo.annotated.png`. The original stays
@@ -58,7 +66,9 @@ The optional ONNX background-removal integration for hosts needs a compatible
 model and may need the Microsoft Visual C++ v14 x64 Redistributable. GPU
 acceleration relies on compatible Windows DirectML and drivers. No model
 or DirectML binaries are bundled. These prerequisites are separate from
-ordinary annotation and saving.
+ordinary annotation and saving. Official ONNX Runtime builds may collect
+diagnostic data during inference. See the [Microsoft privacy statement](https://go.microsoft.com/fwlink/?LinkID=824704)
+and the provider's Privacy.md in the `licenses` folder.
 
 ## Feedback
 
@@ -74,28 +84,38 @@ copyright © 2007–2026 ShareX Team and contributors. Modified by jpresling
 on 24 December 2026 for editable documents, paired saves, colour handling,
 the standalone workflow, tests and portable packaging. This unofficial
 preview is independent of the ShareX team.
+This product includes DNG technology under license by Adobe Systems Incorporated.
 
 [Download the corresponding source](https://github.com/jpresling/ShareX.ImageEditor/archive/refs/tags/editable-preview-1.zip)
-or [browse the tagged source](https://github.com/jpresling/ShareX.ImageEditor/tree/editable-preview-1). To reproduce the build metadata,
-use a Git checkout of that tag. The `sourceCommit` in `build-info.json`
+or [browse the tagged source](https://github.com/jpresling/ShareX.ImageEditor/tree/editable-preview-1). The `sourceCommit` in `build-info.json`
 identifies the precise revision. The GNU GPL v3 text is in `LICENSE` in the
 source tree and `LICENSE.txt` in the application folder. See
 `THIRD-PARTY-NOTICES.txt` and the packaged `licenses` directory for credits
 and dependency terms.
 
-Use Git, .NET 10 SDK, NuGet access and Python 3.11 or newer. From the source
-root on Windows or Linux x64, run the following. Use `python3` if needed.
+See [dependency sources](https://github.com/jpresling/ShareX.ImageEditor/blob/editable-preview-1/docs/DEPENDENCY_SOURCES.md)
+or `DEPENDENCY_SOURCES.md` beside the executable for package revisions.
+The complete source is free. Packaging reads Git metadata with `git rev-parse HEAD`.
+Use the tagged Git checkout below. A downloaded source archive lacks that metadata.
+
+Use Git, .NET SDK 10.0.405 (pinned by `global.json`), NuGet access and
+Python 3.11 or newer on Windows or Linux x64. Use `python3` if needed.
 Linux tests need native Skia support and TrueType fonts.
 
 ```sh
+git clone --branch editable-preview-1 --single-branch https://github.com/jpresling/ShareX.ImageEditor.git
+cd ShareX.ImageEditor
+git rev-parse HEAD
+dotnet --version
 dotnet build ShareX.ImageEditor.sln -c Release -p:Platform=x64 -m:2 --nologo
 dotnet test ShareX.ImageEditor.sln -c Release --no-build --no-restore -p:Platform=x64 --nologo
 python scripts/build-portable.py
 ```
 
 The script publishes `src/ShareX.ImageEditor.App` using the PortableWinX64
-profile into a fresh folder. It checks the runtime, native binaries, managed
+profile into a fresh folder. It checks the external runtime requirement, native binaries, managed
 revision, icon font and theme before producing the ZIP and checksum under
-`artifacts/portable/`. The build is self-contained, untrimmed and multi-file.
-The SDK and runtime versions are recorded in `build-info.json`. Rebuilds
-can differ byte for byte.
+`artifacts/portable/`. The build is framework-dependent,
+untrimmed and multi-file. `build-info.json` records the SDK, launcher package
+and required framework. The installed .NET 10 patch can change independently.
+Rebuilds can differ byte for byte.

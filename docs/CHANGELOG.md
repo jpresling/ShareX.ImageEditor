@@ -2,6 +2,12 @@
 
 All notable changes to the ShareX.ImageEditor project will be documented in this file.
 
+## Public Preview 1 · Unofficial standalone editor
+
+Ctrl+S saves a portable `.sxedit` project and a matching flattened PNG.
+Reopen the project to edit live annotations without the original file.
+Keep projects private because they can contain the unredacted original.
+
 ## v0.2.0
 
 ### Features

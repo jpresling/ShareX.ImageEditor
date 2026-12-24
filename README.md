@@ -16,16 +16,19 @@ before sharing it.
 
 ## Start on Windows
 
-1. [Download the pre-release](https://github.com/jpresling/ShareX.ImageEditor/releases/tag/editable-preview-1). Choose
-   `ShareX-Editable-Editor-0.2.0-win-x64.zip` and the matching `.sha256` file.
-2. [Check the checksum and extract the entire folder](docs/PORTABLE_WINDOWS.md).
-   Run `ShareX.ImageEditor.App.exe`. The application is unsigned and includes
-   .NET 10. Windows may warn about the publisher. Keep Windows protections enabled.
-3. Press **Ctrl+O** to open an image. Add annotations and finish any active
+1. Install the latest [Microsoft .NET 10 Runtime for Windows x64](https://dotnet.microsoft.com/en-us/download/dotnet/10.0)
+   if missing. On Microsoft's page choose **.NET Runtime → Windows → x64**.
+   The editor uses the shared runtime. Only developers need the SDK.
+2. [Download the pre-release](https://github.com/jpresling/ShareX.ImageEditor/releases/tag/editable-preview-1). Choose
+   `ShareX-Editable-Editor-0.2.0-win-x64-fdd.zip` and the matching `.sha256` file.
+3. [Check the checksum](docs/PORTABLE_WINDOWS.md) and extract everything into
+   a new empty folder. Keep older builds separate. Run `ShareX.ImageEditor.App.exe`.
+   This preview is **unsigned**. Keep Windows protections enabled.
+4. Press **Ctrl+O** to open an image. Add annotations and finish any active
    text, crop or effect. **Ctrl+S** creates a pair such as
    `photo.annotated.sxedit` and `photo.annotated.png`. Existing names are
    skipped. A later save updates the same pair.
-4. Reopen the `.sxedit` file to continue editing. **Ctrl+Shift+S** saves a new
+5. Reopen the `.sxedit` file to continue editing. **Ctrl+Shift+S** saves a new
    pair with an unused name. The PNG alone cannot restore editable objects.
 
 The project is authoritative. A failed PNG export can leave it newer than
@@ -60,11 +63,14 @@ copyright © 2007–2026 ShareX Team and contributors. Modified by jpresling
 on 24 December 2026 for editable documents, paired saves, colour handling,
 the standalone workflow, tests and portable packaging. This unofficial
 preview is independent of the ShareX team.
+This product includes DNG technology under license by Adobe Systems Incorporated.
 
 [Matching source](https://github.com/jpresling/ShareX.ImageEditor/tree/editable-preview-1) · [Build and test](docs/PORTABLE_WINDOWS.md#build-from-source)
 · [GNU GPL v3](LICENSE) · [Third-party notices](THIRD-PARTY-NOTICES.txt)
 
-With the .NET 10 SDK, NuGet access and a graphical desktop, run the standalone
+[Exact dependency sources](docs/DEPENDENCY_SOURCES.md)
+
+With the .NET 10.0.405 SDK, NuGet access and a graphical desktop, run the standalone
 host from the repository root.
 
 ```sh
