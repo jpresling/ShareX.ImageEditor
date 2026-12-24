@@ -2349,7 +2349,6 @@ namespace ShareX.ImageEditor.Presentation.Views
                 {
                     using var ms = new MemoryStream();
                     clipboardBitmap.Save(ms, PngBitmapEncoderOptions.Default);
-                    (clipboardBitmap as IDisposable)?.Dispose();
                     ms.Position = 0;
 
                     var skBitmap = SKBitmap.Decode(ms);

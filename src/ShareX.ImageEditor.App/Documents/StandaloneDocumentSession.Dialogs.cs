@@ -108,8 +108,8 @@ internal sealed partial class StandaloneDocumentSession
     {
         if (window.Clipboard == null) return null;
         var bitmap = await window.Clipboard.TryGetBitmapAsync();
-        try { return bitmap == null ? null : BitmapConversionHelpers.ToSKBitmap(bitmap); }
-        finally { (bitmap as IDisposable)?.Dispose(); }
+        // The clipboard may still need this bitmap to serve other applications.
+        return bitmap == null ? null : BitmapConversionHelpers.ToSKBitmap(bitmap);
     }
 
     private Task<ReplacementChoice> ConfirmReplacementAsync() => PromptAsync(new(

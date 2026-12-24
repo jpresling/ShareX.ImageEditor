@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -788,6 +789,36 @@ public sealed class StandaloneWorkflowTests : IDisposable
         host.Window.KeyRelease(Key.S, RawInputModifiers.Control | RawInputModifiers.Shift, PhysicalKey.S, "s");
         await WaitForAsync(() => host.Vm.ImageFilePath == blank && !host.Session.Busy);
         Assert.True(File.Exists(Path.ChangeExtension(blank, ".png")));
+    });
+
+    [Fact]
+    public Task Clipboard_bitmap_survives_paste_and_subsequent_reads() => UI(async () =>
+    {
+        using var host = new Host();
+        Assert.True(await host.Session.OpenAsync(Image()));
+        host.Vm.Options.ShowInsertImageDialog = false;
+        host.Flush();
+        var clipboard = Assert.IsAssignableFrom<IClipboard>(host.Window.Clipboard);
+        try
+        {
+            await host.Vm.CopyCommand.ExecuteAsync(null);
+            var original = await clipboard.TryGetBitmapAsync();
+            Assert.NotNull(original);
+            host.Vm.PasteCommand.Execute(null);
+            await WaitForAsync(() => host.View.EditorCore.Annotations.OfType<ImageAnnotation>().Any());
+            using var imported = await host.Session.ReadClipboardBitmap();
+            Assert.NotNull(imported);
+            Assert.Equal(320, imported.Width);
+            Assert.Equal(200, imported.Height);
+
+            // A second process may ask the clipboard owner to encode the same bitmap later.
+            using var encoded = new MemoryStream();
+            original.Save(encoded, Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
+            using var decoded = SKBitmap.Decode(encoded.ToArray());
+            Assert.NotNull(decoded);
+            Assert.Equal(imported.GetPixel(140, 90), decoded.GetPixel(140, 90));
+        }
+        finally { await clipboard.ClearAsync(); }
     });
 
     private static async Task WaitForAsync(Func<bool> condition)

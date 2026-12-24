@@ -138,14 +138,12 @@ namespace ShareX.ImageEditor.Presentation.Views
                         return;
                     }
 
-                    // Check for bitmap
-                    // Use TryGetBitmapAsync for reliable cross-format bitmap detection instead of
-                    // hardcoded format name strings which are platform-specific and may not match.
+                    // In-process clipboard reads can return the owner's live bitmap.
+                    // Copy its pixels once and leave it available for later requests.
                     var clipboardBitmap = await clipboard.TryGetBitmapAsync();
                     if (clipboardBitmap != null)
                     {
-                        (clipboardBitmap as IDisposable)?.Dispose();
-                        await PasteImageFromClipboard();
+                        await InsertExternalImageAsync(BitmapConversionHelpers.ToSKBitmap(clipboardBitmap));
                         return;
                     }
                 }
@@ -307,24 +305,9 @@ namespace ShareX.ImageEditor.Presentation.Views
                 {
                     try
                     {
-                        // Check for files
-                        var files = await clipboard.TryGetFilesAsync();
-                        if (files != null && files.Any())
-                        {
-                            canPaste = true;
-                        }
-                        else
-                        {
-                            // Use TryGetBitmapAsync for reliable cross-format bitmap detection.
-                            // Format name strings (e.g. "PNG", "Bitmap") are platform-specific and
-                            // unreliable; TryGetBitmapAsync handles all native image clipboard formats.
-                            var bitmap = await clipboard.TryGetBitmapAsync();
-                            if (bitmap != null)
-                            {
-                                (bitmap as IDisposable)?.Dispose();
-                                canPaste = true;
-                            }
-                        }
+                        // A status check must not decode or dispose the owner's bitmap.
+                        var formats = await clipboard.GetDataFormatsAsync();
+                        canPaste = formats.Contains(DataFormat.File) || formats.Contains(DataFormat.Bitmap);
                     }
                     catch (Exception ex)
                     {
